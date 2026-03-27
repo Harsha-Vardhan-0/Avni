@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>NetSpectra</title>
+<script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: #f8fafc;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 25px;
+    background: white;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.logo {
+    font-weight: bold;
+    font-size: 20px;
+    color: #2563eb;
+}
+
+.status {
+    color: #ef4444;
+    font-size: 14px;
+}
+
+/* GRID */
+.container {
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    gap: 15px;
+    padding: 15px;
+}
+
+/* CARD */
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    transition: 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+}
+
+/* VALUE */
+.value {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+/* LOG */
+#log {
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+.log-item {
+    background: white;
+    margin-bottom: 10px;
+    padding: 12px;
+    border-radius: 8px;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: slideIn 0.4s forwards;
+}
+
+/* ANIMATION */
+@keyframes slideIn {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* COLORS */
+.green { border-left: 5px solid #22c55e; }
+.yellow { border-left: 5px solid #facc15; }
+.red { border-left: 5px solid #ef4444; }
+
+/* BARS */
+.bar {
+    height: 6px;
+    background: #e5e7eb;
+    border-radius: 4px;
+    margin-top: 6px;
+}
+
+.bar div {
+    height: 100%;
+    width: 0%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <div class="logo">🌐 NetSpectra</div>
+    <div class="status">● LIVE ANALYSIS</div>
+</div>
+
+<div class="container">
+
+<!-- LEFT -->
+<div>
+    <div class="card"><h4>Threats</h4><div id="threats" class="value">0</div></div>
+    <div class="card"><h4>Fast Flux</h4><div id="flux" class="value">0</div></div>
+    <div class="card"><h4>DGA</h4><div id="dga" class="value">0</div></div>
+</div>
+
+<!-- CENTER -->
+<div>
+    <div class="card">
+        <h3>Live Activity</h3>
+        <div id="log"></div>
+    </div>
+</div>
+
+<!-- RIGHT -->
+<div>
+    <div class="card">
+        <h4>Threat Score</h4>
+        <div id="score" class="value">0%</div>
+        <div class="bar"><div id="scoreBar"></div></div>
+    </div>
+
+    <div class="card">
+        <h4>Clean Traffic</h4>
+        <div id="clean" class="value">100%</div>
+        <div class="bar"><div id="cleanBar"></div></div>
+    </div>
+
+    <div class="card">
+        <h4>Risk</h4>
+        <div id="risk" class="value">LOW</div>
+    </div>
+</div>
+
+</div>
+
+<script>
+const socket = io();
+
+let total=0, threats=0, flux=0, dga=0;
+
+socket.on("dns_event", data => {
+
+    const log = document.getElementById("log");
+
+    let status = data.alert.join(", ");
+    let item = document.createElement("div");
+    item.classList.add("log-item");
+
+    let color = "green";
+
+    if(status.includes("⚠️")) {
+        threats++;
+        color="yellow";
+    }
+
+    if(status.includes("fast-flux")) {
+        flux++;
+        color="red";
+    }
+
+    if(status.includes("DGA")) {
+        dga++;
+        color="red";
+    }
+
+    item.classList.add(color);
+    item.innerText = data.domain + " → " + status;
+
+    log.prepend(item);
+
+    total++;
+
+    document.getElementById("threats").innerText = threats;
+    document.getElementById("flux").innerText = flux;
+    document.getElementById("dga").innerText = dga;
+
+    updateMetrics();
+});
+
+function updateMetrics() {
+
+    let score = total ? (threats/total)*100 : 0;
+    let clean = 100-score;
+
+    document.getElementById("score").innerText = score.toFixed(0)+"%";
+    document.getElementById("clean").innerText = clean.toFixed(0)+"%";
+
+    document.getElementById("scoreBar").style.width = score+"%";
+    document.getElementById("cleanBar").style.width = clean+"%";
+
+    document.getElementById("scoreBar").style.background =
+        score>50 ? "#ef4444" : score>20 ? "#facc15" : "#22c55e";
+
+    document.getElementById("cleanBar").style.background="#22c55e";
+
+    document.getElementById("risk").innerText =
+        score>50 ? "HIGH" : score>20 ? "MEDIUM" : "LOW";
+}
+</script>
+
+</body>
+</html>
